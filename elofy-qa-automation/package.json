@@ -1,0 +1,17 @@
+{
+  "name": "elofy-qa-automation",
+  "version": "1.0.0",
+  "description": "Suíte de testes automatizados — Elofy HRTech SaaS (API + E2E em Playwright)",
+  "scripts": {
+    "test": "playwright test",
+    "test:api": "playwright test --project=api",
+    "test:e2e": "playwright test --project=e2e",
+    "test:report": "playwright show-report",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.44.0",
+    "@types/node": "^20.0.0",
+    "typescript": "^5.0.0"
+  }
+}

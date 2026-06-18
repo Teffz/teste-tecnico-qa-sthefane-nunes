@@ -1,0 +1,50 @@
+name: QA Automation
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      # Instala dependências da aplicação (que o webServer vai subir) e da suíte.
+      - name: Instalar app
+        run: npm ci
+        working-directory: .
+
+      - name: Instalar suíte de QA
+        run: npm ci
+        working-directory: qa-automation
+
+      - name: Instalar browsers do Playwright
+        run: npx playwright install --with-deps chromium
+        working-directory: qa-automation
+
+      # webServer (na config) sobe a app limpa; banco em memória nasce no seed.
+      - name: Rodar testes
+        run: npm test
+        working-directory: qa-automation
+
+      - name: Publicar relatório HTML
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: qa-automation/playwright-report/
+          retention-days: 7
+
+      - name: Publicar JUnit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: junit-results
+          path: qa-automation/results.xml

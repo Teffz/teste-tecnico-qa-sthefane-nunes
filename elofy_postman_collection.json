@@ -1,0 +1,557 @@
+{
+  "info": {
+    "name": "Elofy — Avaliação de Desempenho",
+    "description": "Coleção completa do fluxo de ponta a ponta: criar ciclo → iniciar → listar avaliações → responder → relatórios.\n\nVariáveis de ambiente necessárias:\n- base_url: http://localhost:3001/api",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "base_url", "value": "http://localhost:3001/api" },
+    { "key": "cycle_id", "value": "" },
+    { "key": "evaluation_id_bruno_self", "value": "" },
+    { "key": "evaluation_id_bruno_manager", "value": "" }
+  ],
+  "item": [
+    {
+      "name": "01 — Cadastros",
+      "item": [
+        {
+          "name": "GET Listar Competências",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/competencies",
+            "description": "Lista todas as competências cadastradas no sistema"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Retorna array', () => pm.expect(pm.response.json()).to.be.an('array'));",
+                  "pm.test('Seed tem 3 competências', () => pm.expect(pm.response.json().length).to.be.at.least(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Listar Times",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/teams",
+            "description": "Lista todos os times com hierarquia"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Retorna array', () => pm.expect(pm.response.json()).to.be.an('array'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Listar Colaboradores",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/employees",
+            "description": "Lista todos os colaboradores"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Seed tem 5 colaboradores', () => pm.expect(pm.response.json().length).to.equal(5));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "02 — Ciclos",
+      "item": [
+        {
+          "name": "GET Listar Ciclos",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/cycles",
+            "description": "Lista todos os ciclos"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const cycles = pm.response.json();",
+                  "pm.test('Seed tem ciclo em draft', () => {",
+                  "  const draft = cycles.find(c => c.status === 'draft');",
+                  "  pm.expect(draft).to.not.be.undefined;",
+                  "  pm.collectionVariables.set('cycle_id', draft.id);",
+                  "});"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Criar Novo Ciclo",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/cycles",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ciclo de Teste — Q3 2026\",\n  \"start_date\": \"2026-07-01\",\n  \"end_date\": \"2026-07-31\",\n  \"team_ids\": [2, 3],\n  \"competency_ids\": [1, 2, 3],\n  \"use_weights\": false\n}"
+            },
+            "description": "Cria um novo ciclo em draft"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));",
+                  "const body = pm.response.json();",
+                  "pm.test('Status é draft', () => pm.expect(body.status).to.equal('draft'));",
+                  "pm.test('Tem ID', () => pm.expect(body.id).to.be.a('number'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Criar Ciclo com Pesos Válidos (soma=100)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/cycles",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Ciclo com Pesos\",\n  \"start_date\": \"2026-07-01\",\n  \"end_date\": \"2026-07-31\",\n  \"team_ids\": [2],\n  \"competency_ids\": [1, 2, 3],\n  \"use_weights\": true,\n  \"weights\": [\n    { \"competency_id\": 1, \"weight\": 40 },\n    { \"competency_id\": 2, \"weight\": 35 },\n    { \"competency_id\": 3, \"weight\": 25 }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 201', () => pm.response.to.have.status(201));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "03 — Iniciar Ciclo",
+      "item": [
+        {
+          "name": "POST Iniciar Ciclo do Seed (Happy Path)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/cycles/{{cycle_id}}/start",
+            "description": "Inicia o ciclo do seed e gera as 13 avaliações"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Status é active', () => pm.expect(body.status).to.equal('active'));",
+                  "pm.test('Gerou exatamente 13 avaliações', () => pm.expect(body.evaluations_generated).to.equal(13));",
+                  "pm.test('Tem started_at', () => pm.expect(body.started_at).to.be.a('string'));",
+                  "pm.test('cycle_id correto', () => pm.expect(body.cycle_id).to.equal(pm.collectionVariables.get('cycle_id')));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Iniciar Ciclo Já Ativo (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/cycles/{{cycle_id}}/start",
+            "description": "Deve retornar 409 pois o ciclo já foi iniciado"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Erro cycle_already_started', () => pm.expect(pm.response.json().error).to.equal('cycle_already_started'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Iniciar Ciclo Inexistente (404)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/cycles/9999/start",
+            "description": "Deve retornar 404"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Erro cycle_not_found', () => pm.expect(pm.response.json().error).to.equal('cycle_not_found'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Iniciar Ciclo com Pesos ≠ 100 (422)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/cycles/{{cycle_id_invalid_weights}}/start",
+            "description": "Deve retornar 422 invalid_cycle_config"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Erro invalid_cycle_config', () => pm.expect(pm.response.json().error).to.equal('invalid_cycle_config'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "04 — Avaliações",
+      "item": [
+        {
+          "name": "GET Listar Avaliações do Ciclo",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/evaluations?cycle_id={{cycle_id}}",
+              "query": [{ "key": "cycle_id", "value": "{{cycle_id}}" }]
+            },
+            "description": "Lista todas as avaliações geradas para o ciclo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const evals = pm.response.json();",
+                  "pm.test('Total de 13 avaliações', () => pm.expect(evals.length).to.equal(13));",
+                  "// Salva IDs para uso posterior",
+                  "const brunoSelf = evals.find(e => e.evaluator_id === 2 && e.evaluated_id === 2);",
+                  "if (brunoSelf) pm.collectionVariables.set('evaluation_id_bruno_self', brunoSelf.id);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Avaliações de Bruno como Avaliado",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/evaluations?cycle_id={{cycle_id}}&evaluated_id=2",
+              "query": [
+                { "key": "cycle_id", "value": "{{cycle_id}}" },
+                { "key": "evaluated_id", "value": "2" }
+              ]
+            },
+            "description": "Bruno (id=2) deve ter 3 avaliações: self, gestor e par"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Bruno tem exatamente 3 avaliações', () => pm.expect(pm.response.json().length).to.equal(3));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Avaliações de Ana como Avaliada",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{base_url}}/evaluations?cycle_id={{cycle_id}}&evaluated_id=1",
+              "query": [
+                { "key": "cycle_id", "value": "{{cycle_id}}" },
+                { "key": "evaluated_id", "value": "1" }
+              ]
+            },
+            "description": "Ana (id=1, sem gestor) deve ter 3 avaliações: self + 2 pares. Nenhuma de gestor."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const evals = pm.response.json();",
+                  "pm.test('Ana tem 3 avaliações', () => pm.expect(evals.length).to.equal(3));",
+                  "pm.test('Ana não tem avaliação de gestor', () => {",
+                  "  const managerEval = evals.find(e => e.type === 'manager');",
+                  "  pm.expect(managerEval).to.be.undefined;",
+                  "});"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "05 — Responder Avaliação",
+      "item": [
+        {
+          "name": "POST Responder — Happy Path",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/evaluations/{{evaluation_id_bruno_self}}/answer",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evaluator_id\": 2,\n  \"answers\": [\n    { \"competency_id\": 1, \"score\": 4 },\n    { \"competency_id\": 2, \"score\": 3 },\n    { \"competency_id\": 3, \"score\": 5 }\n  ]\n}"
+            },
+            "description": "Bruno responde sua própria autoavaliação"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "const body = pm.response.json();",
+                  "pm.test('Status completed', () => pm.expect(body.status).to.equal('completed'));",
+                  "pm.test('Tem evaluation_id', () => pm.expect(body.evaluation_id).to.be.a('number'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Reenviar Avaliação Já Respondida (409)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/evaluations/{{evaluation_id_bruno_self}}/answer",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evaluator_id\": 2,\n  \"answers\": [\n    { \"competency_id\": 1, \"score\": 5 },\n    { \"competency_id\": 2, \"score\": 5 },\n    { \"competency_id\": 3, \"score\": 5 }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 409', () => pm.response.to.have.status(409));",
+                  "pm.test('Erro already_answered', () => pm.expect(pm.response.json().error).to.equal('already_answered'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Score Inválido — 0 (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/evaluations/{{evaluation_id_bruno_manager}}/answer",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evaluator_id\": 1,\n  \"answers\": [\n    { \"competency_id\": 1, \"score\": 0 },\n    { \"competency_id\": 2, \"score\": 3 },\n    { \"competency_id\": 3, \"score\": 4 }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Erro invalid_score', () => pm.expect(pm.response.json().error).to.equal('invalid_score'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Score Inválido — 6 (400)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/evaluations/{{evaluation_id_bruno_manager}}/answer",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evaluator_id\": 1,\n  \"answers\": [\n    { \"competency_id\": 1, \"score\": 6 },\n    { \"competency_id\": 2, \"score\": 3 },\n    { \"competency_id\": 3, \"score\": 4 }\n  ]\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Erro invalid_score', () => pm.expect(pm.response.json().error).to.equal('invalid_score'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Avaliador Errado (403)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/evaluations/{{evaluation_id_bruno_manager}}/answer",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evaluator_id\": 3,\n  \"answers\": [\n    { \"competency_id\": 1, \"score\": 4 },\n    { \"competency_id\": 2, \"score\": 4 },\n    { \"competency_id\": 3, \"score\": 4 }\n  ]\n}"
+            },
+            "description": "Avaliação de gestor pertence a Ana (id=1). Carlos (id=3) não pode responder."
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Erro forbidden', () => pm.expect(pm.response.json().error).to.equal('forbidden'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "POST Competência Faltando (422)",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/evaluations/{{evaluation_id_bruno_manager}}/answer",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"evaluator_id\": 1,\n  \"answers\": [\n    { \"competency_id\": 1, \"score\": 4 },\n    { \"competency_id\": 2, \"score\": 4 }\n  ]\n}",
+              "description": "Falta competência 3"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 422', () => pm.response.to.have.status(422));",
+                  "pm.test('Erro missing_competencies', () => pm.expect(pm.response.json().error).to.equal('missing_competencies'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "06 — Relatórios",
+      "item": [
+        {
+          "name": "GET Relatório Analítico do Ciclo",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/reports/analytic?cycle_id={{cycle_id}}",
+            "description": "Relatório detalhado por colaborador e competência"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Relatório Sintético do Ciclo",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/reports/synthetic?cycle_id={{cycle_id}}",
+            "description": "Relatório resumido com médias gerais"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "GET Relatório de Resultado por Colaborador",
+          "request": {
+            "method": "GET",
+            "url": "{{base_url}}/reports/result?cycle_id={{cycle_id}}&employee_id=2",
+            "description": "Resultado de Bruno (id=2)"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "07 — Fechar Ciclo",
+      "item": [
+        {
+          "name": "POST Fechar Ciclo",
+          "request": {
+            "method": "POST",
+            "url": "{{base_url}}/cycles/{{cycle_id}}/close",
+            "description": "Fecha o ciclo ativo"
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "pm.test('Status 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Status é closed', () => pm.expect(pm.response.json().status).to.equal('closed'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
